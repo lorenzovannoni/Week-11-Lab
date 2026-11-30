@@ -1,0 +1,112 @@
+# Tests for bike_functions.R
+# Run from the main project folder with: source("tests/test_bikes.R")
+
+library(tidyverse)
+library(testthat)
+source("bike_functions.R")
+set.seed(1560)
+
+bike <- read_csv("data/sample_bike.csv",
+                 col_types = cols(start_station = col_character(),
+                                  end_station = col_character(),
+                                  start_time = col_datetime(),
+                                  end_time = col_datetime())) %>%
+  rename(row_id = 1)
+
+window_start <- ymd_hms("2022-02-16 00:00:00")
+window_end <- ymd_hms("2022-02-22 00:00:00")
+rates <- estimate_arrival_rates(bike, window_start, window_end)
+
+# estimate_arrival_rates() ---------------------------------------------------
+
+# A bike is added to A at 9:00 on day 1 and taken from A to B at 9:00 on day 2.
+# Over two days: observed rate = 1/2, availability = 1/2, so rate = 1
+tiny <- tibble(
+  row_id = c(1, 2),
+  start_station = c("R", "A"),
+  end_station = c("A", "B"),
+  start_time = ymd_hms(c("2022-02-16 09:00:00", "2022-02-17 09:00:00")),
+  end_time = ymd_hms(c("2022-02-16 09:00:00", "2022-02-17 09:10:00"))
+)
+tiny_rates <- estimate_arrival_rates(tiny, ymd_hms("2022-02-16 00:00:00"),
+                                     ymd_hms("2022-02-18 00:00:00"))
+
+# A station that never has a bike
+no_bikes <- tibble(
+  row_id = 1,
+  start_station = "A",
+  end_station = "B",
+  start_time = ymd_hms("2022-02-16 09:00:00"),
+  end_time = ymd_hms("2022-02-16 09:10:00")
+)
+no_bike_rates <- estimate_arrival_rates(no_bikes, ymd_hms("2022-02-16 00:00:00"),
+                                        ymd_hms("2022-02-17 00:00:00"))
+
+test_that("estimate_arrival_rates gives known answers", {
+  hour_9 <- tiny_rates %>% filter(hour == 9)
+  expect_equal(hour_9$observed_rate, 0.5)
+  expect_equal(hour_9$availability, 0.5)
+  expect_equal(hour_9$rate, 1)
+  expect_equal(nrow(tiny_rates), 24)
+  # zero availability gives NA even when there is a departure
+  expect_true(all(no_bike_rates$availability == 0))
+  expect_true(all(is.na(no_bike_rates$rate)))
+})
+
+test_that("the rate table has the right structure", {
+  expect_equal(names(rates), c("origin", "destination", "hour", "observed_rate",
+                               "availability", "rate"))
+  expect_true(all(rates$hour %in% 0:23))
+  expect_true(all(rates$availability >= 0 & rates$availability <= 1))
+  expect_true(all(is.na(rates$rate) == (rates$availability == 0)))
+})
+
+test_that("estimate_arrival_rates rejects invalid inputs", {
+  expect_error(estimate_arrival_rates(bike, window_end, window_start))
+  expect_error(estimate_arrival_rates(bike, window_start, ymd_hms("2022-02-21 12:00:00")))
+  expect_error(estimate_arrival_rates(bike %>% select(-end_time), window_start, window_end))
+  expect_error(estimate_arrival_rates(bike, "2022-02-16", window_end))
+})
+
+# simulate_arrivals() --------------------------------------------------------
+
+sim_start <- ymd_hms("2022-02-23 00:00:00")
+sim_end <- ymd_hms("2022-02-24 00:00:00")
+arrivals <- simulate_arrivals(rates, sim_start, sim_end)
+
+one_pair <- tibble(origin = "A", destination = "B", hour = 0:23,
+                   rate = if_else(hour == 8, 3, 0))
+constant <- tibble(origin = "A", destination = "B", hour = 0:23, rate = 2)
+
+test_that("zero rates or an empty window give an empty table", {
+  empty_window <- simulate_arrivals(rates, sim_start, sim_start)
+  expect_equal(nrow(empty_window), 0)
+  expect_equal(names(empty_window), c("origin", "destination", "arrival_time"))
+
+  zero_rates <- simulate_arrivals(rates %>% mutate(rate = 0), sim_start, sim_end)
+  expect_equal(nrow(zero_rates), 0)
+  expect_equal(names(zero_rates), c("origin", "destination", "arrival_time"))
+})
+
+test_that("arrivals follow the rates", {
+  hour_8_only <- simulate_arrivals(one_pair, sim_start, sim_start + days(5))
+  expect_true(all(hour(hour_8_only$arrival_time) == 8))
+
+  # rate 2 per hour for 500 hours: about 1,000 arrivals
+  constant_arrivals <- simulate_arrivals(constant, sim_start, sim_start + hours(500))
+  expect_true(abs(nrow(constant_arrivals) - 1000) < 100)
+})
+
+test_that("arrivals are valid", {
+  expect_true(all(arrivals$arrival_time >= sim_start & arrivals$arrival_time < sim_end))
+  expect_false(is.unsorted(arrivals$arrival_time))
+  stations <- unique(c(rates$origin, rates$destination))
+  expect_true(all(arrivals$origin %in% stations))
+  expect_true(all(arrivals$destination %in% stations))
+})
+
+test_that("simulate_arrivals rejects invalid inputs", {
+  expect_error(simulate_arrivals(rates, sim_end, sim_start))
+  expect_error(simulate_arrivals(rates %>% select(-rate), sim_start, sim_end))
+  expect_error(simulate_arrivals(rates %>% mutate(rate = -1), sim_start, sim_end))
+})
