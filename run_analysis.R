@@ -47,3 +47,9 @@ head(requests)
 
 evaluate_placement(requests, even_placement)[1:2]     # served, unserved
 evaluate_placement(requests, demand_placement)[1:2]
+
+# Compare placements ---------------------------------------------------------
+set.seed(seed)
+results <- run_comparison(filled_rates, even_placement, demand_placement,
+                          n_sim_days, day_start, day_end)
+write_csv(results, "results/daily_results.csv")
