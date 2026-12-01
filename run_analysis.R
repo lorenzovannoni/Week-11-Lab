@@ -51,5 +51,33 @@ evaluate_placement(requests, demand_placement)[1:2]
 # Compare placements ---------------------------------------------------------
 set.seed(seed)
 results <- run_comparison(filled_rates, even_placement, demand_placement,
-                          n_sim_days, day_start, day_end)
+                          n_days, day_start, day_end)
 write_csv(results, "results/daily_results.csv")
+
+# Summary table --------------------------------------------------------------
+summary_table <- results %>%
+  group_by(placement) %>%
+  summarize(mean_served   = mean(served),
+            sd_served     = sd(served),
+            mean_unserved = mean(unserved),
+            pct_served    = mean(served / (served + unserved)))
+summary_table
+write_csv(summary_table, "results/summary_table.csv")
+
+# Paired comparison ----------------------------------------------------------
+diffs <- results %>%
+  select(day, placement, served) %>%
+  pivot_wider(names_from = placement, values_from = served) %>%
+  mutate(diff = demand - even)
+
+head(diffs)
+t.test(diffs$diff)   # mean difference with 95% CI
+
+# Figure ---------------------------------------------------------------------
+ggplot(diffs, aes(x = diff)) +
+  geom_histogram(binwidth = 1) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  labs(x = "Served (demand) − served (even), per day",
+       y = "Number of simulated days",
+       title = "Daily difference in requests served")
+ggsave("results/served_difference.png", width = 6, height = 4)
