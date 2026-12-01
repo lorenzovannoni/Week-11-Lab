@@ -173,23 +173,18 @@ simulate_arrivals <- function(rates, start_time, end_time) {
 
 #' Fill in NA arrival rates
 #'
-#' @description A rate is NA when the origin never had a bike during that hour,
-#' so demand couldn't be measured. Each NA is replaced with the average of that
-#' pair's non-NA rates. If every hour of a pair is NA, its rate is set to 0.
+#' @description Each NA rate is replaced with the average of that pair's
+#' non-NA rates. If every hour of a pair is NA, its rate is set to 0.
 #'
 #' @param rates data frame from estimate_arrival_rates()
-#' @return the same data frame with no NA rates, plus a was_na column that marks
-#' which rates were filled in
+#' @return the same data frame with no NA rates, plus a was_na column
 fill_na_rates <- function(rates) {
-  stopifnot(is.data.frame(rates),
-            c("origin", "destination", "hour", "rate") %in% names(rates))
-
   rates %>%
     group_by(origin, destination) %>%
     mutate(pair_mean = mean(rate, na.rm = TRUE),
-           pair_mean = if_else(is.nan(pair_mean), 0, pair_mean),
            was_na = is.na(rate),
-           rate = if_else(was_na, pair_mean, rate)) %>%
+           rate = if_else(is.na(rate), pair_mean, rate),
+           rate = replace_na(rate, 0)) %>%
     ungroup() %>%
     select(-pair_mean)
 }
