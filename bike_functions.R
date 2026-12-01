@@ -216,19 +216,18 @@ round_to_fleet <- function(weights, stations, fleet_size) {
 #' @param rates filled rates (no NAs) from fill_na_rates()
 #' @param stations all station names (not "R")
 #' @param fleet_size total number of bikes
-#' @return named integer vector of bikes per station
+#' @return named vector of bikes per station
 make_demand_placement <- function(rates, stations, fleet_size) {
-  stopifnot(!any(is.na(rates$rate)), fleet_size >= 0)
-
   departures <- rates %>%
     group_by(origin) %>%
-    summarize(daily = sum(rate), .groups = "drop")
+    summarize(daily = sum(rate))
 
-  daily <- departures$daily[match(stations, departures$origin)]
-  daily[is.na(daily)] <- 0
+  # One row per station, with 0 for stations nobody leaves from
+  daily <- tibble(origin = stations) %>%
+    left_join(departures, by = "origin") %>%
+    mutate(daily = replace_na(daily, 0))
 
-  if (sum(daily) == 0) daily <- rep(1, length(stations))  # no demand → even
-  round_to_fleet(daily, stations, fleet_size)
+  round_to_fleet(daily$daily, stations, fleet_size)
 }
 
 #' Play out one day of requests with a given placement
