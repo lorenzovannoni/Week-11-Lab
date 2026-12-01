@@ -259,3 +259,34 @@ evaluate_placement <- function(requests, placement) {
   
   list(served = served, unserved = unserved, final_inventory = inventory)
 }
+
+#' Compare two placements over many simulated days
+#'
+#' @description Each day, one set of requests is simulated and both placements
+#' are evaluated on those same requests.
+#'
+#' @param rates filled rates (no NAs)
+#' @param even_placement, demand_placement named vectors of bikes per station
+#' @param n_sim_days number of days to simulate
+#' @param day_start, day_end start and end of one day
+#' @return data frame with one row per day per placement: day, placement,
+#' served, unserved
+run_comparison <- function(rates, even_placement, demand_placement,
+                           n_sim_days, day_start, day_end) {
+  results <- tibble()
+
+  for (day in 1:n_sim_days) {
+    requests <- simulate_arrivals(rates, day_start, day_end)   # same requests...
+    even_out   <- evaluate_placement(requests, even_placement)  # ...for both
+    demand_out <- evaluate_placement(requests, demand_placement)
+
+    results <- bind_rows(results, tibble(
+      day       = day,
+      placement = c("even", "demand"),
+      served    = c(even_out$served, demand_out$served),
+      unserved  = c(even_out$unserved, demand_out$unserved)
+    ))
+  }
+
+  results
+}
