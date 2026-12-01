@@ -110,3 +110,6 @@ test_that("simulate_arrivals rejects invalid inputs", {
   expect_error(simulate_arrivals(rates %>% select(-rate), sim_start, sim_end))
   expect_error(simulate_arrivals(rates %>% mutate(rate = -1), sim_start, sim_end))
 })
+
+# Only reached if every test above passed (a failing test stops the script)
+message("All tests passed")
