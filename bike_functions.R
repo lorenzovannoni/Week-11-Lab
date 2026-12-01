@@ -194,14 +194,21 @@ fill_na_rates <- function(rates) {
 #' @param weights numeric vector, one per station (bigger = more bikes)
 #' @param stations station names, same order as weights
 #' @param fleet_size total number of bikes
-#' @return named integer vector of bikes per station, summing to fleet_size
+#' @return named vector of bikes per station, summing to fleet_size
 round_to_fleet <- function(weights, stations, fleet_size) {
   exact <- weights / sum(weights) * fleet_size
-  bikes <- floor(exact)
-  leftover <- fleet_size - sum(bikes)
-  extra <- order(exact - bikes, decreasing = TRUE)[seq_len(leftover)]
-  bikes[extra] <- bikes[extra] + 1
-  setNames(bikes, stations)
+  bikes <- floor(exact)          # round everything down
+  remainder <- exact - bikes     # the decimal parts
+
+  # Hand out leftover bikes one at a time to the biggest decimal
+  while (sum(bikes) < fleet_size) {
+    top <- which.max(remainder)
+    bikes[top] <- bikes[top] + 1
+    remainder[top] <- 0          # so the same station isn't picked twice
+  }
+
+  names(bikes) <- stations
+  bikes
 }
 
 #' Place bikes in proportion to expected daily departures
