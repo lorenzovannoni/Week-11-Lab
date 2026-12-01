@@ -36,4 +36,14 @@ even_placement   <- round_to_fleet(rep(1, length(stations)), stations, fleet_siz
 demand_placement <- make_demand_placement(filled_rates, stations, fleet_size)
 stopifnot(sum(even_placement) == fleet_size, sum(demand_placement) == fleet_size)
 
-# Simulation and comparison go here next
+# One simulated day ----------------------------------------------------------
+set.seed(seed)
+day_start <- ymd_hms("2022-02-23 00:00:00")
+day_end   <- ymd_hms("2022-02-24 00:00:00")
+
+requests <- simulate_arrivals(filled_rates, day_start, day_end)
+nrow(requests)    # how many requests in one day
+head(requests)
+
+evaluate_placement(requests, even_placement)[1:2]     # served, unserved
+evaluate_placement(requests, demand_placement)[1:2]
