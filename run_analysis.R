@@ -5,29 +5,35 @@ library(tidyverse)
 source("bike_functions.R")
 
 # Settings -------------------------------------------------------------------
-seed <- 1560
-fleet_size <- 224   # bikes stocked on Feb 15 in the sample data
-n_days <- 150       # simulated days (the lab asks for 100-200)
 window_start <- ymd_hms("2022-02-16 00:00:00")
-window_end <- ymd_hms("2022-02-22 00:00:00")
+window_end   <- ymd_hms("2022-02-22 00:00:00")   # 6 days
+n_days       <- 150
+seed         <- 1560
 
-set.seed(seed)
-
-# Load the data --------------------------------------------------------------
-bike <- read_csv("data/sample_bike.csv",
-                 col_types = cols(start_station = col_character(),
-                                  end_station = col_character(),
-                                  start_time = col_datetime(),
-                                  end_time = col_datetime())) %>%
+# Load data ------------------------------------------------------------------
+trips <- read_csv("data/sample_bike.csv",
+                  col_types = cols(start_station = col_character(),
+                                   end_station = col_character(),
+                                   start_time = col_datetime(),
+                                   end_time = col_datetime())) %>%
   rename(row_id = 1)
 
-# Estimate arrival rates -----------------------------------------------------
-rates <- estimate_arrival_rates(bike, window_start, window_end)
+range(trips$start_time)   # check the window fits inside the data
 
-# Simulate one day of requests -----------------------------------------------
-day_start <- window_end
-one_day <- simulate_arrivals(rates, day_start, day_start + days(1))
-nrow(one_day)
+stations   <- setdiff(unique(c(trips$start_station, trips$end_station)), "R")
+fleet_size <- 3 * length(stations)   # explain your choice in the write-up
 
-# Next: create and evaluate placements, then save tables and figures to results/
-# (evaluate_placement() will go in bike_functions.R)
+# Estimate and fill rates ----------------------------------------------------
+rates <- estimate_arrival_rates(trips, window_start, window_end)
+sum(is.na(rates$rate))    # how many NA rates
+mean(is.na(rates$rate))   # what fraction
+
+filled_rates <- fill_na_rates(rates)
+stopifnot(!any(is.na(filled_rates$rate)))
+
+# Placements -----------------------------------------------------------------
+even_placement   <- round_to_fleet(rep(1, length(stations)), stations, fleet_size)
+demand_placement <- make_demand_placement(filled_rates, stations, fleet_size)
+stopifnot(sum(even_placement) == fleet_size, sum(demand_placement) == fleet_size)
+
+# Simulation and comparison go here next
