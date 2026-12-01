@@ -129,5 +129,24 @@ test_rates2 <- tibble(origin = c("A", "A", "B"), destination = c("B", "C", "A"),
 dp <- make_demand_placement(test_rates2, c("A", "B", "C"), 10)
 stopifnot(sum(dp) == 10, all(dp >= 0), dp["C"] == 0)
 
+# evaluate_placement: hand-traced example ------------------------------------
+reqs <- tibble(origin      = c("A", "A", "B", "C"),
+               destination = c("B", "C", "B", "A"),
+               arrival_time = ymd_hms(c("2022-02-23 08:00:00", "2022-02-23 08:10:00",
+                                        "2022-02-23 08:20:00", "2022-02-23 08:30:00")))
+start <- c(A = 1, B = 0, C = 0)
+out <- evaluate_placement(reqs, start)
+
+stopifnot(out$served == 2, out$unserved == 2,
+          out$served + out$unserved == nrow(reqs),          # every request counted
+          sum(out$final_inventory) == sum(start),           # bikes conserved
+          all(out$final_inventory >= 0),                    # never negative
+          out$final_inventory == c(A = 0, B = 1, C = 0))    # matches hand trace
+
+# evaluate_placement: no requests means nothing changes ----------------------
+empty <- reqs[0, ]
+out0 <- evaluate_placement(empty, start)
+stopifnot(out0$served == 0, out0$unserved == 0,
+          out0$final_inventory == start)
 # Only reached if every test above passed (a failing test stops the script)
 message("All tests passed")
