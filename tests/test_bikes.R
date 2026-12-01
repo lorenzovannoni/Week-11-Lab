@@ -148,5 +148,50 @@ empty <- reqs[0, ]
 out0 <- evaluate_placement(empty, start)
 stopifnot(out0$served == 0, out0$unserved == 0,
           out0$final_inventory == start)
+
+# simulate_arrivals: zero rates → no requests --------------------------------
+set.seed(1)
+day_start <- ymd_hms("2022-02-23 00:00:00")
+day_end   <- ymd_hms("2022-02-24 00:00:00")
+
+zero_rates <- tibble(origin = "A", destination = "B", hour = 0:23, rate = 0)
+stopifnot(nrow(simulate_arrivals(zero_rates, day_start, day_end)) == 0)
+
+# simulate_arrivals: valid times, stations and hours -------------------------
+test_rates <- tibble(origin = "A", destination = "B", hour = 0:23,
+                     rate = case_when(hour == 7 ~ 1, hour == 8 ~ 3, TRUE ~ 0))
+sim <- simulate_arrivals(test_rates, day_start, day_end)
+
+stopifnot(sim$arrival_time >= day_start,
+          sim$arrival_time < day_end,
+          hour(sim$arrival_time) %in% c(7, 8),   # never in a zero-rate hour
+          sim$origin == "A",
+          sim$destination == "B")
+
+# simulate_arrivals: average counts ≈ expected -------------------------------
+n_reps <- 500
+count_7 <- numeric(n_reps)
+count_8 <- numeric(n_reps)
+for (k in 1:n_reps) {
+  sim <- simulate_arrivals(test_rates, day_start, day_end)
+  count_7[k] <- sum(hour(sim$arrival_time) == 7)
+  count_8[k] <- sum(hour(sim$arrival_time) == 8)
+}
+mean(count_7)   # should be close to 1
+mean(count_8)   # should be close to 3
+stopifnot(abs(mean(count_7) - 1) < 0.2,
+          abs(mean(count_8) - 3) < 0.3)
+
+# run_comparison: same requests for both placements --------------------------
+set.seed(2)
+res <- run_comparison(test_rates, c(A = 1, B = 1), c(A = 2, B = 0),
+                      n_sim_days = 5, day_start, day_end)
+even_rows   <- res %>% filter(placement == "even")
+demand_rows <- res %>% filter(placement == "demand")
+
+stopifnot(nrow(res) == 10,   # 5 days × 2 placements
+          even_rows$served + even_rows$unserved ==
+            demand_rows$served + demand_rows$unserved)   # same total each day
+
 # Only reached if every test above passed (a failing test stops the script)
 message("All tests passed")
