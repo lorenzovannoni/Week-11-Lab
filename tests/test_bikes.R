@@ -111,5 +111,23 @@ test_that("simulate_arrivals rejects invalid inputs", {
   expect_error(simulate_arrivals(rates %>% mutate(rate = -1), sim_start, sim_end))
 })
 
+# fill_na_rates: NA becomes the pair's average --------------------------------
+test_rates <- tibble(origin = "A", destination = "B", hour = 0:2,
+                     rate = c(2, NA, 4))
+filled <- fill_na_rates(test_rates)
+stopifnot(filled$rate == c(2, 3, 4),
+          !any(is.na(filled$rate)),
+          filled$was_na == c(FALSE, TRUE, FALSE))
+
+# round_to_fleet: matches the hand-worked example -----------------------------
+p <- round_to_fleet(c(5, 3, 1), c("A", "B", "C"), 10)
+stopifnot(p == c(6, 3, 1), sum(p) == 10, names(p) == c("A", "B", "C"))
+
+# make_demand_placement: adds up to the fleet, no negatives ------------------
+test_rates2 <- tibble(origin = c("A", "A", "B"), destination = c("B", "C", "A"),
+                      hour = 8, rate = c(3, 2, 3))
+dp <- make_demand_placement(test_rates2, c("A", "B", "C"), 10)
+stopifnot(sum(dp) == 10, all(dp >= 0), dp["C"] == 0)
+
 # Only reached if every test above passed (a failing test stops the script)
 message("All tests passed")
