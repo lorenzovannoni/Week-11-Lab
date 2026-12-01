@@ -223,3 +223,33 @@ make_demand_placement <- function(rates, stations, fleet_size) {
   if (sum(daily) == 0) daily <- rep(1, length(stations))  # no demand → even
   round_to_fleet(daily, stations, fleet_size)
 }
+
+#' Play out one day of requests with a given placement
+#'
+#' @param requests data frame with columns origin, destination and arrival_time
+#' @param placement named vector of starting bikes, one entry for every station
+#' @return list with served, unserved and final_inventory
+evaluate_placement <- function(requests, placement) {
+  # Every station in the requests must have an entry in the placement
+  stopifnot(requests$origin %in% names(placement),
+            requests$destination %in% names(placement))
+  
+  requests <- requests %>% arrange(arrival_time)
+  inventory <- placement
+  served <- 0
+  unserved <- 0
+  
+  for (i in seq_len(nrow(requests))) {
+    o <- requests$origin[i]
+    d <- requests$destination[i]
+    if (inventory[o] > 0) {
+      inventory[o] <- inventory[o] - 1   # bike leaves origin
+      inventory[d] <- inventory[d] + 1   # bike arrives at destination
+      served <- served + 1
+    } else {
+      unserved <- unserved + 1
+    }
+  }
+  
+  list(served = served, unserved = unserved, final_inventory = inventory)
+}
