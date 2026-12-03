@@ -9,6 +9,7 @@ We use past bike-share trips to estimate when users request trips, simulate thos
 
 - `bike_functions.R` – all of the functions:
   - `make_events()` and `track_inventory()` – helpers from Week 10 that rebuild each station's bike count over time.
+  - `measure_availability(trips, window_start, window_end)` – the fraction of each hour that each station had at least one bike.
   - `estimate_arrival_rates(data, window_start, window_end)` – hourly request rate for each origin–destination pair, adjusted for times the origin had no bikes. Returns `NA` when the origin never had a bike in that hour.
   - `simulate_arrivals(rates, start_time, end_time)` – simulates requests from the rates using thinning.
   - `fill_na_rates(rates)` – replaces each `NA` rate with the average of that pair's other hours (0 if every hour is `NA`).
